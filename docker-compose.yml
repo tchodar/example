@@ -1,0 +1,55 @@
+services:
+  api: &main_app
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+    image: compatibilities:${COMPATIBILITIES_VERSION:-latest}
+    restart: always
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      COMPATIBILITIES_HOST: 0.0.0.0
+      COMPATIBILITIES_DB_HOST: compatibilities-db
+      COMPATIBILITIES_DB_PORT: 5432
+      COMPATIBILITIES_DB_USER: compatibilities
+      COMPATIBILITIES_DB_PASS: compatibilities
+      COMPATIBILITIES_DB_BASE: compatibilities
+
+  db:
+    image: postgres:16.3-bullseye
+    hostname: compatibilities-db
+    environment:
+      POSTGRES_PASSWORD: "compatibilities"
+      POSTGRES_USER: "compatibilities"
+      POSTGRES_DB: "compatibilities"
+    volumes:
+      - compatibilities-db-data:/var/lib/postgresql/data
+    restart: always
+    healthcheck:
+      test: pg_isready -U compatibilities
+      interval: 2s
+      timeout: 3s
+      retries: 40
+
+  migrator:
+    image: compatibilities:${COMPATIBILITIES_VERSION:-latest}
+    restart: "no"
+    command: alembic upgrade head
+    environment:
+      COMPATIBILITIES_DB_HOST: compatibilities-db
+      COMPATIBILITIES_DB_PORT: 5432
+      COMPATIBILITIES_DB_USER: compatibilities
+      COMPATIBILITIES_DB_PASS: compatibilities
+      COMPATIBILITIES_DB_BASE: compatibilities
+    depends_on:
+      db:
+        condition: service_healthy
+
+
+
+volumes:
+  compatibilities-db-data:
+    name: compatibilities-db-data
